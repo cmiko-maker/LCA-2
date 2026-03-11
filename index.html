@@ -1,1 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carbon Construct - LCA Strategy Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
 
+        .carbon-bar {
+            transition: width 0.5s ease-in-out;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .building-viz {
+            height: 300px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .building-block {
+            width: 60px;
+            transition: all 0.5s ease;
+            position: relative;
+        }
+
+        .stage-badge {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .pulse { animation: pulse-soft 2s infinite; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="app" class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-emerald-400">Carbon Construct</h1>
+                <p class="text-slate-400 text-sm">Life Cycle Assessment Simulator</p>
+            </div>
+            <div class="flex gap-6">
+                <div class="text-center">
+                    <p class="text-xs text-slate-500 uppercase font-bold">Total Carbon</p>
+                    <p id="total-carbon" class="text-2xl font-mono text-orange-400">0 <span class="text-xs">kg CO₂e</span></p>
+                </div>
+                <div class="text-center">
+                    <p class="text-xs text-slate-500 uppercase font-bold">Remaining Budget</p>
+                    <p id="budget" class="text-2xl font-mono text-emerald-400">$0</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Panel: Controls & Choices -->
+            <div class="lg:col-span-2 flex flex-col gap-6">
+                
+                <!-- Game Stage Info -->
+                <div id="stage-info" class="glass-panel p-6 rounded-2xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 id="current-stage-name" class="text-xl font-bold">Welcome, Planner</h2>
+                        <span id="stage-indicator" class="stage-badge bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Phase 0</span>
+                    </div>
+                    <p id="stage-description" class="text-slate-300 leading-relaxed mb-4">
+                        Choose a project scenario to begin your sustainability journey.
+                    </p>
+                </div>
+
+                <!-- Choice Container -->
+                <div id="choices-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Choices will be injected here -->
+                </div>
+
+                <!-- History/Log -->
+                <div class="glass-panel p-4 rounded-xl h-40 overflow-y-auto text-sm">
+                    <h3 class="text-slate-500 uppercase text-xs font-bold mb-2">Project Log</h3>
+                    <div id="event-log" class="space-y-1">
+                        <p class="text-slate-400 italic">Awaiting project selection...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Dashboards & Viz -->
+            <div class="flex flex-col gap-6">
+                
+                <!-- Visual Representation -->
+                <div class="glass-panel p-6 rounded-2xl flex flex-col items-center">
+                    <h3 class="text-xs font-bold text-slate-500 uppercase mb-8">Building Visualization</h3>
+                    <div id="building-canvas" class="building-viz w-full border-b border-slate-700">
+                        <div class="text-slate-600 italic text-sm mb-12">No Construction Started</div>
+                    </div>
+                    <div class="w-full grid grid-cols-2 gap-2 mt-4 text-center">
+                        <div class="p-2 bg-slate-800/50 rounded">
+                            <span class="block text-[10px] text-slate-500 uppercase">Embodied</span>
+                            <span id="stat-embodied" class="text-sm font-mono text-orange-300">0</span>
+                        </div>
+                        <div class="p-2 bg-slate-800/50 rounded">
+                            <span class="block text-[10px] text-slate-500 uppercase">Operational</span>
+                            <span id="stat-operational" class="text-sm font-mono text-blue-300">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Carbon Breakdown -->
+                <div class="glass-panel p-6 rounded-2xl">
+                    <h3 class="text-xs font-bold text-slate-500 uppercase mb-4">LCA Impact Breakdown</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span>Design & Materials</span>
+                                <span id="bar-val-design">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                <div id="bar-design" class="carbon-bar h-full bg-orange-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span>Construction Process</span>
+                                <span id="bar-val-construction">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                <div id="bar-construction" class="carbon-bar h-full bg-yellow-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span>Operations (50 yr)</span>
+                                <span id="bar-val-operations">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                <div id="bar-operations" class="carbon-bar h-full bg-blue-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span>End of Life</span>
+                                <span id="bar-val-eol">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                <div id="bar-eol" class="carbon-bar h-full bg-purple-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Advisor -->
+                <div class="glass-panel p-4 rounded-xl border-l-4 border-blue-500 flex gap-3 items-start">
+                    <div class="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-blue-400 uppercase">Advisor Tip</p>
+                        <p id="advisor-text" class="text-sm text-slate-300 italic">"Select a project scenario to evaluate the constraints."</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+        <div class="glass-panel max-w-lg w-full rounded-3xl p-8 text-center shadow-2xl border-emerald-500/20">
+            <div id="modal-icon" class="mb-4 inline-block p-4 rounded-full bg-emerald-500/20 text-emerald-400">
+                <!-- Icon injected -->
+            </div>
+            <h2 id="modal-title" class="text-2xl font-bold mb-2">Project Success!</h2>
+            <div id="modal-content" class="text-slate-400 mb-6 space-y-2">
+                <!-- Content injected -->
+            </div>
+            <button onclick="resetGame()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-6 rounded-xl transition">
+                Start New Project
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        let state = {
+            stage: 'SCENARIO', // SCENARIO, DESIGN, CONSTRUCTION, OPERATION, EOL, COMPLETE
+            project: null,
+            budget: 0,
+            carbon: {
+                design: 0,
+                construction: 0,
+                operation: 0,
+                eol: 0
+            },
+            operationalEfficiency: 1, // Multiplier for operation phase
+            selections: [],
+            isGameOver: false
+        };
+
+        const SCENARIOS = [
+            {
+                id: 'affordable-housing',
+                name: 'Affordable Housing Complex',
+                desc: 'A high-density residential project with a tight budget. Focus on durability and low operational costs.',
+                budget: 5000000,
+                target: 1200000,
+                icon: '🏢'
+            },
+            {
+                id: 'tech-office',
+                name: 'Innovation Tech Hub',
+                desc: 'Premium office space. High energy demand, but stakeholders are willing to pay for green prestige.',
+                budget: 12000000,
+                target: 2000000,
+                icon: '💻'
+            },
+            {
+                id: 'urban-library',
+                name: 'Public Library',
+                desc: 'A civic landmark. Needs high resilience and circular economy principles for long-term use.',
+                budget: 8000000,
+                target: 1500000,
+                icon: '📚'
+            }
+        ];
+
+        const STAGES = {
+            SCENARIO: {
+                name: 'Project Scenario',
+                desc: 'Select your next development project. Each has unique carbon targets and financial limits.',
+                next: 'DESIGN'
+            },
+            DESIGN: {
+                name: 'Material Selection',
+                desc: 'The structural materials define your initial embodied carbon impact.',
+                next: 'CONSTRUCTION',
+                choices: [
+                    { id: 'steel', name: 'Recycled Steel', cost: 1200000, carbon: 450000, opMod: 1.0, info: 'High strength, moderate embodied carbon.' },
+                    { id: 'timber', name: 'Mass Timber (CLT)', cost: 1800000, carbon: -50000, opMod: 1.1, info: 'Carbon sequestering, but higher cost and slightly less thermal mass.' },
+                    { id: 'low-concrete', name: 'Low-Carbon Concrete', cost: 1400000, carbon: 300000, opMod: 0.95, info: 'Excellent thermal mass reduces cooling energy.' }
+                ]
+            },
+            CONSTRUCTION: {
+                name: 'Construction Logistics',
+                desc: 'How will you build it? Transportation and machinery choices impact the footprint.',
+                next: 'OPERATION',
+                choices: [
+                    { id: 'local', name: 'Local Supply Chain', cost: 500000, carbon: 50000, opMod: 1.0, info: 'Reduces transport emissions significantly.' },
+                    { id: 'modular', name: 'Modular Prefab', cost: 800000, carbon: 80000, opMod: 0.95, info: 'Higher cost, but extreme precision improves airtightness.' },
+                    { id: 'electric-fleet', name: 'Electric Construction Fleet', cost: 300000, carbon: 15000, opMod: 1.0, info: 'Eliminates on-site tailpipe emissions.' }
+                ]
+            },
+            OPERATION: {
+                name: 'Operational Strategy',
+                desc: 'Investment in systems now determines energy use over the building’s 50-year life.',
+                next: 'EOL',
+                choices: [
+                    { id: 'passivhaus', name: 'Passive House Standard', cost: 2000000, carbon: 100000, opMod: 0.2, info: 'Drastic reduction in heating/cooling needs.' },
+                    { id: 'standard-hvac', name: 'High-Efficiency HVAC', cost: 800000, carbon: 50000, opMod: 0.7, info: 'Good balance of cost and performance.' },
+                    { id: 'solar', name: 'Rooftop Solar Array', cost: 1200000, carbon: 40000, opMod: 0.4, info: 'Offsets grid consumption with renewable energy.' }
+                ]
+            },
+            EOL: {
+                name: 'End of Life Planning',
+                desc: 'Design for disassembly allows materials to be recovered rather than landfilled.',
+                next: 'COMPLETE',
+                choices: [
+                    { id: 'landfill', name: 'Standard Demolition', cost: 100000, carbon: 200000, opMod: 1.0, info: 'Cheap now, but high environmental cost later.' },
+                    { id: 'deconstruction', name: 'Design for Disassembly', cost: 400000, carbon: -100000, opMod: 1.0, info: 'Upfront cost enables high material recovery rates.' },
+                    { id: 'adaptive', name: 'Adaptive Reuse Plan', cost: 600000, carbon: 20000, opMod: 1.0, info: 'Future-proofs the building structure for new uses.' }
+                ]
+            }
+        };
+
+        const ADVISOR_TIPS = {
+            SCENARIO: "Select a project. Look for the carbon target vs budget ratio.",
+            DESIGN: "Timber sequesters carbon! It can give you a 'negative' start on embodied carbon.",
+            CONSTRUCTION: "Modular construction is expensive but leads to better energy performance later.",
+            OPERATION: "Operational carbon usually makes up 70% of a building's life cycle. Invest here!",
+            EOL: "Circular economy thinking means planning for the end at the beginning."
+        };
+
+        // Core Game Logic
+        function init() {
+            render();
+        }
+
+        function selectScenario(scenarioId) {
+            const scenario = SCENARIOS.find(s => s.id === scenarioId);
+            state.project = scenario;
+            state.budget = scenario.budget;
+            state.stage = 'DESIGN';
+            logEvent(`Project Started: ${scenario.name}`);
+            updateAdvisor(ADVISOR_TIPS.DESIGN);
+            render();
+        }
+
+        function makeChoice(choiceId) {
+            const currentStageData = STAGES[state.stage];
+            const choice = currentStageData.choices.find(c => c.id === choiceId);
+
+            if (state.budget < choice.cost) {
+                logEvent(`❌ Insufficient funds for ${choice.name}!`, 'text-red-400');
+                return;
+            }
+
+            // Apply choice
+            state.budget -= choice.cost;
+            state.selections.push({ stage: state.stage, ...choice });
+            
+            // Map carbon to specific phase
+            const phaseKey = state.stage.toLowerCase();
+            state.carbon[phaseKey] += choice.carbon;
+            state.operationalEfficiency *= choice.opMod;
+
+            logEvent(`Selected ${choice.name}: -$${choice.cost.toLocaleString()}, ${choice.carbon > 0 ? '+' : ''}${choice.carbon} kg CO2e`);
+
+            // Progress to next stage
+            state.stage = currentStageData.next;
+            
+            if (state.stage === 'COMPLETE') {
+                calculateFinalResults();
+            } else {
+                updateAdvisor(ADVISOR_TIPS[state.stage]);
+            }
+            
+            render();
+        }
+
+        function calculateFinalResults() {
+            // Final Operational Calculation: Base operational load * efficiency * 50 years
+            // Let's assume a base load of 50,000 kg/year for simplicity
+            const baseLoad = 40000;
+            const years = 50;
+            state.carbon.operation = Math.round(baseLoad * state.operationalEfficiency * years);
+            
+            state.isGameOver = true;
+            showResults();
+        }
+
+        function showResults() {
+            const total = getTotalCarbon();
+            const target = state.project.target;
+            const success = total <= target;
+
+            const modalOverlay = document.getElementById('modal-overlay');
+            const modalTitle = document.getElementById('modal-title');
+            const modalIcon = document.getElementById('modal-icon');
+            const modalContent = document.getElementById('modal-content');
+
+            modalOverlay.classList.remove('hidden');
+            
+            if (success) {
+                modalTitle.innerText = "Sustainability Certified!";
+                modalIcon.innerHTML = `<svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                modalIcon.className = "mb-4 inline-block p-4 rounded-full bg-emerald-500/20 text-emerald-400";
+            } else {
+                modalTitle.innerText = "Emissions Exceeded";
+                modalIcon.innerHTML = `<svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
+                modalIcon.className = "mb-4 inline-block p-4 rounded-full bg-orange-500/20 text-orange-400";
+            }
+
+            modalContent.innerHTML = `
+                <p>Total Life Cycle Carbon: <strong>${total.toLocaleString()} kg CO₂e</strong></p>
+                <p>Target: <strong>${target.toLocaleString()} kg CO₂e</strong></p>
+                <p class="pt-4 text-sm">${success ? 'Fantastic planning. You balanced embodied and operational carbon effectively.' : 'The operational emissions over 50 years outweighed your initial material choices. Try focusing on Passive House or Solar next time.'}</p>
+            `;
+        }
+
+        function resetGame() {
+            state = {
+                stage: 'SCENARIO',
+                project: null,
+                budget: 0,
+                carbon: { design: 0, construction: 0, operation: 0, eol: 0 },
+                operationalEfficiency: 1,
+                selections: [],
+                isGameOver: false
+            };
+            document.getElementById('modal-overlay').classList.add('hidden');
+            document.getElementById('event-log').innerHTML = '<p class="text-slate-400 italic">Project reset. Select a new scenario.</p>';
+            render();
+        }
+
+        // Helpers
+        function getTotalCarbon() {
+            return Object.values(state.carbon).reduce((a, b) => a + b, 0);
+        }
+
+        function logEvent(msg, colorClass = 'text-slate-400') {
+            const log = document.getElementById('event-log');
+            const entry = document.createElement('p');
+            entry.className = colorClass;
+            entry.innerText = `> ${msg}`;
+            log.prepend(entry);
+        }
+
+        function updateAdvisor(text) {
+            document.getElementById('advisor-text').innerText = `"${text}"`;
+        }
+
+        // UI Rendering
+        function render() {
+            const total = getTotalCarbon();
+            document.getElementById('total-carbon').innerHTML = `${total.toLocaleString()} <span class="text-xs">kg CO₂e</span>`;
+            document.getElementById('budget').innerText = `$${state.budget.toLocaleString()}`;
+            
+            const currentStageData = STAGES[state.stage];
+            document.getElementById('current-stage-name').innerText = currentStageData.name;
+            document.getElementById('stage-description').innerText = currentStageData.desc;
+            document.getElementById('stage-indicator').innerText = `Stage: ${state.stage}`;
+
+            // Render Choices
+            const container = document.getElementById('choices-container');
+            container.innerHTML = '';
+
+            if (state.stage === 'SCENARIO') {
+                SCENARIOS.forEach(s => {
+                    const card = document.createElement('div');
+                    card.className = "glass-panel p-5 rounded-xl border border-slate-700 hover:border-emerald-500 cursor-pointer transition group";
+                    card.onclick = () => selectScenario(s.id);
+                    card.innerHTML = `
+                        <div class="text-3xl mb-2">${s.icon}</div>
+                        <h4 class="font-bold text-lg group-hover:text-emerald-400 transition">${s.name}</h4>
+                        <p class="text-xs text-slate-400 mb-4">${s.desc}</p>
+                        <div class="flex justify-between text-xs font-mono">
+                            <span class="text-emerald-500">Budget: $${(s.budget/1000000).toFixed(1)}M</span>
+                            <span class="text-orange-400 text-right">Target: <br>${(s.target/1000000).toFixed(1)}M kg CO2e</span>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            } else if (!state.isGameOver) {
+                currentStageData.choices.forEach(c => {
+                    const disabled = state.budget < c.cost;
+                    const card = document.createElement('div');
+                    card.className = `glass-panel p-5 rounded-xl border ${disabled ? 'opacity-50 border-red-900/30 cursor-not-allowed' : 'border-slate-700 hover:border-blue-500 cursor-pointer'} transition`;
+                    if (!disabled) card.onclick = () => makeChoice(c.id);
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <h4 class="font-bold text-slate-100">${c.name}</h4>
+                            <span class="text-xs font-mono ${disabled ? 'text-red-400' : 'text-emerald-400'}">$${c.cost.toLocaleString()}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-4">${c.info}</p>
+                        <div class="flex gap-2">
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-orange-500/10 text-orange-400 border border-orange-500/20">
+                                ${c.carbon > 0 ? '+' : ''}${c.carbon.toLocaleString()} kg CO2e
+                            </span>
+                            ${c.opMod !== 1 ? `<span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">${Math.round((1 - c.opMod) * 100)}% Energy Saved</span>` : ''}
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+
+            // Update Dashboards
+            updateBars(total);
+            updateViz();
+        }
+
+        function updateBars(total) {
+            const phases = ['design', 'construction', 'operation', 'eol'];
+            phases.forEach(p => {
+                const val = state.carbon[p];
+                const pct = total === 0 ? 0 : Math.max(0, (val / total) * 100);
+                const bar = document.getElementById(`bar-${p}`);
+                const text = document.getElementById(`bar-val-${p}`);
+                if (bar) bar.style.width = `${pct}%`;
+                if (text) text.innerText = `${Math.round(pct)}%`;
+            });
+
+            document.getElementById('stat-embodied').innerText = (state.carbon.design + state.carbon.construction).toLocaleString();
+            document.getElementById('stat-operational').innerText = state.carbon.operation.toLocaleString();
+        }
+
+        function updateViz() {
+            const canvas = document.getElementById('building-canvas');
+            if (state.stage === 'SCENARIO') {
+                canvas.innerHTML = '<div class="text-slate-600 italic text-sm mb-12">No Construction Started</div>';
+                return;
+            }
+
+            canvas.innerHTML = '';
+            // Basic logic: add floors based on selections
+            const colors = {
+                'steel': 'bg-slate-400',
+                'timber': 'bg-orange-800',
+                'low-concrete': 'bg-slate-300'
+            };
+
+            const designChoice = state.selections.find(s => s.stage === 'DESIGN');
+            const floors = state.project?.id === 'tech-office' ? 5 : 3;
+            
+            for (let i = 0; i < floors; i++) {
+                const block = document.createElement('div');
+                block.className = `building-block ${designChoice ? colors[designChoice.id] : 'bg-slate-700'} rounded-t-sm shadow-lg`;
+                block.style.height = `${(i + 1) * 20 + 40}px`;
+                
+                // Add "windows" if operational stage reached
+                if (state.selections.some(s => s.stage === 'OPERATION')) {
+                    block.innerHTML = `<div class="absolute top-2 left-2 right-2 flex flex-wrap gap-1">
+                        <div class="w-2 h-2 bg-blue-300/50 rounded-sm"></div>
+                        <div class="w-2 h-2 bg-blue-300/50 rounded-sm"></div>
+                    </div>`;
+                }
+                
+                canvas.appendChild(block);
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
